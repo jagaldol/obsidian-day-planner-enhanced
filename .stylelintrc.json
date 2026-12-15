@@ -1,7 +1,7 @@
 {
   "extends": [
     "stylelint-config-standard",
-    "stylelint-config-html/svelte",
+    "stylelint-config-html/svelte.js",
     "stylelint-config-clean-order"
   ],
   "rules": {
