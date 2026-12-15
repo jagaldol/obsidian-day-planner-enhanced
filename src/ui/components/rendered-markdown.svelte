@@ -186,15 +186,19 @@
             class={[
               "time-block-time",
               timeRange.highlightStart && "is-other-day",
-            ]}>{timeRange.start}</span
+            ]}
           >
+            {timeRange.start}
+          </span>
           <span class="time-block-separator"> - </span>
           <span
             class={[
               "time-block-time",
               timeRange.highlightEnd && "is-other-day",
-            ]}>{timeRange.end}</span
+            ]}
           >
+            {timeRange.end}
+          </span>
         </div>
       {/if}
 

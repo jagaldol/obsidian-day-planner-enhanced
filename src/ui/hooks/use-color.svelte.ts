@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-floating-promises, @typescript-eslint/no-misused-promises, @typescript-eslint/no-redundant-type-constituents, @typescript-eslint/no-unnecessary-condition, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-enum-comparison, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return -- Obsidian community scorecard can run type-aware rules without resolving plugin source dependencies; tsc and svelte-check cover this source. */
-import chroma from "chroma-js";
+import { scale } from "chroma-js";
 
 import { getObsidianContext } from "../../context/obsidian-context";
 import { currentTimeSignal } from "../../global-store/current-time";
@@ -94,7 +94,7 @@ export function useColoredTimeline(timeBlock: TimeBlock) {
   const colorScale = $derived.by(() => {
     const { timelineStartColor, timelineEndColor } = settingsSignal.current;
 
-    return chroma.scale([timelineStartColor, timelineEndColor]).mode("lab");
+    return scale([timelineStartColor, timelineEndColor]).mode("lab");
   });
 
   const backgroundColor = $derived.by(() => {
