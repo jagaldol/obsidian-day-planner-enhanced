@@ -1,11 +1,122 @@
 import { Effect } from "effect";
+import { isNotVoid } from "typed-assert";
 import { describe, expect, test, vi } from "vitest";
 
+import { sortListsRecursivelyInMarkdown } from "../../src/mdast/mdast";
+import { selectActiveLogTimeBlocks } from "../../src/redux";
+import { indexRequested } from "../../src/redux/index/index-slice";
 import { editYaml, requireProps } from "../../src/service/edit-yaml";
 import { addOpenClock, cancelOpenClock, clockOut } from "../../src/util/props";
 import { getPathToDiff } from "../util/diff";
 
 import { setUp } from "./util/setup";
+
+describe("Clocking across blank lines", () => {
+  const path = "fixtures/fixture-vault/one-task-two-log-records.md";
+  const task = "- [ ] 11:00 - 12:00 Test clock";
+  const next = "- [ ] 12:00 - 13:00 Test activity";
+
+  async function setUpTask(eol: string, extraLines: string[] = []) {
+    vi.useFakeTimers({ now: new Date("2026-01-01 11:30") });
+    const setup = await setUp({
+      loadedFixtures: ["one-task-two-log-records.md"],
+    });
+    const file = setup.vault.getFileByPath(path);
+    file.contents = ["## Day planner", "", task, ...extraLines, "", next].join(
+      eol,
+    );
+
+    // Model the first item's cached range including the blank line before its sibling.
+    function refreshLocation() {
+      const offset = file.contents.indexOf(next) - eol.length;
+      const position = {
+        start: { line: 2, col: 0, offset: file.contents.indexOf(task) },
+        end: {
+          line: file.contents.slice(0, offset).split(eol).length - 1,
+          col: 0,
+          offset,
+        },
+      };
+      const cache = setup.metadataCache.getCache(path);
+      isNotVoid(cache);
+      cache.listItems = [{ task: " ", parent: -2, position }];
+      return { path, position };
+    }
+
+    return { ...setup, file, refreshLocation };
+  }
+
+  test.each(["\n", "\r\n"])(
+    "Keeps the clock next to the task with %j line endings",
+    async (eol) => {
+      const { logEntryEditor, file, refreshLocation } = await setUpTask(eol);
+      await Effect.runPromise(logEntryEditor.clockIn(refreshLocation()));
+      expect(file.contents).toContain(
+        [task, "  ```yaml", "  planner:"].join(eol),
+      );
+      expect(file.contents).toContain(["  ```", "", next].join(eol));
+      await expect(
+        Effect.runPromise(logEntryEditor.clockIn(refreshLocation())),
+      ).rejects.toThrow("There is already an open clock");
+      await Effect.runPromise(logEntryEditor.clockOut(refreshLocation()));
+      expect(file.contents).toContain(["  ```", "", next].join(eol));
+    },
+  );
+
+  test("Leaves unrelated YAML and child tasks untouched", async () => {
+    const { logEntryEditor, file, refreshLocation } = await setUpTask("\n", [
+      "",
+      "  ```yaml",
+      "  example: value",
+      "  ```",
+      "  - [ ] Child",
+    ]);
+    const suffix = file.contents.slice(
+      file.contents.indexOf(task) + task.length,
+    );
+    await Effect.runPromise(logEntryEditor.clockIn(refreshLocation()));
+    expect(file.contents).toContain("  ```" + suffix);
+  });
+
+  test("Indexes a clock after chronological sorting", async () => {
+    const { logEntryEditor, file, refreshLocation, dispatch, getState } =
+      await setUpTask("\n");
+    await Effect.runPromise(logEntryEditor.clockIn(refreshLocation()));
+    file.contents = sortListsRecursivelyInMarkdown(file.contents);
+    refreshLocation();
+    dispatch(indexRequested([path]));
+    await vi.waitFor(() => {
+      expect(
+        selectActiveLogTimeBlocks(getState(), window.moment()),
+      ).toContainEqual(
+        expect.objectContaining({
+          text: expect.stringContaining("Test clock"),
+        }),
+      );
+    });
+  });
+
+  test("Recognizes an existing clock separated by whitespace and edits it in place", async () => {
+    const { logEntryEditor, file, refreshLocation } = await setUpTask("\n", [
+      "",
+      "  ",
+      "  ```yaml",
+      "  planner:",
+      "    log:",
+      "      - start: 2026-01-01 11:00",
+      "  ```",
+    ]);
+    const location = refreshLocation();
+    await expect(
+      Effect.runPromise(logEntryEditor.clockIn(location)),
+    ).rejects.toThrow("There is already an open clock");
+    await Effect.runPromise(logEntryEditor.clockOut(location));
+    expect(file.contents).toContain(task + "\n\n  \n  ```yaml");
+    expect(file.contents).toContain(
+      "end: '2026-01-01 11:30:00'\n  ```\n\n" + next,
+    );
+  });
+});
 
 describe("Clocking in", () => {
   test("Creates a new props block when clocking in on a task without log entries", async () => {
@@ -82,13 +193,26 @@ describe("Clocking in", () => {
     ).rejects.toThrow("There is already an open clock");
   });
 
-  test.todo("Does not mess up other child blocks in list");
-
   test.todo("Keeps other props as is");
 
-  test.todo(
-    "For a single line in a file, adds a newline instead of appending the code block to the line",
-  );
+  test("Starts a new line for a clock on the last line without a newline", async () => {
+    const path = "fixtures/fixture-vault/one-task-two-log-records.md";
+    const { logEntryEditor, vault, metadataCache } = await setUp({
+      loadedFixtures: ["one-task-two-log-records.md"],
+    });
+    const file = vault.getFileByPath(path);
+    const cache = metadataCache.getCache(path);
+    isNotVoid(cache);
+    file.contents = "- [ ] Task";
+    const position = {
+      start: { line: 0, col: 0, offset: 0 },
+      end: { line: 0, col: file.contents.length, offset: file.contents.length },
+    };
+    cache.listItems = [{ task: " ", parent: -1, position }];
+
+    await Effect.runPromise(logEntryEditor.clockIn({ path, position }));
+    expect(file.contents).toContain("- [ ] Task\n  ```yaml");
+  });
 
   test.todo(
     "If a property block is messed up, it replaces it instead of adding another one",

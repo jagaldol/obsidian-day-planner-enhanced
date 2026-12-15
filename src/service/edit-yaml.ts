@@ -100,19 +100,31 @@ export function createYamlEditTargets(deps: {
         yield* Effect.tryPromise({
           try: () =>
             vaultFacade.editFile(path, (contents) => {
+              const eol = contents.includes("\r\n") ? "\r\n" : "\n";
+              const block = updatedProps.replaceAll("\n", eol);
+
               if (baseProps) {
                 return (
                   contents.slice(0, baseProps.position.start.offset) +
-                  updatedProps +
+                  block +
                   contents.slice(baseProps.position.end.offset)
                 );
               }
 
+              // The cached item can include blank lines and child blocks.
+              const lineEnd = contents.indexOf(
+                "\n",
+                listItem.position.start.offset,
+              );
+              if (lineEnd === -1) {
+                return contents + eol + block;
+              }
+
               return (
-                contents.slice(0, listItem.position.end.offset) +
-                "\n" +
-                updatedProps +
-                contents.slice(listItem.position.end.offset)
+                contents.slice(0, lineEnd + 1) +
+                block +
+                eol +
+                contents.slice(lineEnd + 1)
               );
             }),
           catch: (error) =>
