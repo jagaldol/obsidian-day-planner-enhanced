@@ -81,8 +81,10 @@
       <ControlButton
         classes="today-button"
         label="Go to today"
-        onclick={goToToday}>Today</ControlButton
+        onclick={goToToday}
       >
+        Today
+      </ControlButton>
       <ControlButton label="Go to next day" onclick={goForward}>
         <ChevronRight />
       </ControlButton>

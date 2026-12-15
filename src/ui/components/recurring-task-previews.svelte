@@ -37,14 +37,14 @@
       role="note"
     >
       <div class="preview-heading">
-        <span class="preview-time"
-          >{preview.startTime.format(
+        <span class="preview-time">
+          {preview.startTime.format(
             settingsSignal.current.timestampFormat,
           )}–{preview.startTime
             .clone()
             .add(preview.durationMinutes, "minutes")
-            .format(settingsSignal.current.timestampFormat)}</span
-        >
+            .format(settingsSignal.current.timestampFormat)}
+        </span>
       </div>
       <div class="preview-title">{preview.title}</div>
     </div>
