@@ -3,6 +3,14 @@ import { test, expect } from "vitest";
 
 import { computeOverlap } from "../src/overlap/overlap";
 
+test("a single block fills one numeric column", () => {
+  const placement = computeOverlap([
+    { id: "only", startTime: moment("2023-01-01 09:00"), durationMinutes: 30 },
+  ]).get("only");
+
+  expect(placement).toEqual({ start: 0, span: 1, columns: 1 });
+});
+
 test("simple case", () => {
   expect(
     computeOverlap([
