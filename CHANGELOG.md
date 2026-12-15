@@ -4,6 +4,14 @@ All notable changes to **Day Planner Enhanced** are documented here.
 
 This plugin is an independent fork of [Obsidian Day Planner](https://github.com/ivan-lednev/obsidian-day-planner), based on upstream **0.35.1**, and follows its own versioning.
 
+## 0.8.1
+
+### 🐞 Fixed issues
+
+- Fixed a bug where blank lines between tasks could hide a running timer from **Active clocks** and cause repeated clock-ins to create duplicate logs. This also affected tasks sorted chronologically ([#66](https://github.com/jagaldol/obsidian-day-planner-enhanced/issues/66)).
+- Day Planner now recognizes existing clock logs separated from their task by blank lines. It leaves any duplicate logs in place.
+- Updated dependencies to address security advisories.
+
 ## 0.8.0
 
 ### ✨ New features
