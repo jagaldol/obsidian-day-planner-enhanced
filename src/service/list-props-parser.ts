@@ -75,20 +75,19 @@ export class ListPropsParser {
 
   getListPropsFromListItem(listItem: ListItemCache, listItemText: string) {
     const listLines = listItemText.split("\n");
-    const firstLine = listLines[0];
-
-    isNotVoid(firstLine);
-
-    const openingLine = listLines.at(1);
+    const openingIndex = listLines.findIndex(
+      (line, index) => index > 0 && line.trim() !== "",
+    );
+    const openingLine = listLines[openingIndex];
 
     if (!openingLine?.trimStart().startsWith(codeFence + "yaml")) {
       return;
     }
 
     const indentation = openingLine.match(/^\s*/)?.[0];
-    const linesAfterSecond = listLines.slice(2);
+    const linesAfterOpening = listLines.slice(openingIndex + 1);
 
-    const closingLineIndex = linesAfterSecond.findIndex((line) =>
+    const closingLineIndex = linesAfterOpening.findIndex((line) =>
       line.trimStart().startsWith(codeFence),
     );
 
@@ -96,10 +95,10 @@ export class ListPropsParser {
       return;
     }
 
-    const closingLine = linesAfterSecond[closingLineIndex];
+    const closingLine = linesAfterOpening[closingLineIndex]?.replace(/\r$/, "");
 
     isNotVoid(closingLine);
-    const linesInsideCodeBlock = linesAfterSecond.slice(0, closingLineIndex);
+    const linesInsideCodeBlock = linesAfterOpening.slice(0, closingLineIndex);
     const textInsideCodeBlock = linesInsideCodeBlock.join("\n");
 
     const trimmedTextInsideCodeBlock = linesInsideCodeBlock
@@ -117,8 +116,16 @@ export class ListPropsParser {
       return;
     }
 
-    const startLine = listItem.position.start.line + 1;
-    const startOffset = listItem.position.start.offset + firstLine.length + 1;
+    // Older versions could leave a gap before a clock. Ignore unrelated YAML across gaps.
+    if (openingIndex > 1 && (!indentation || !validated.planner?.log)) {
+      return;
+    }
+
+    const startLine = listItem.position.start.line + openingIndex;
+    const startOffset =
+      listItem.position.start.offset +
+      listLines.slice(0, openingIndex).join("\n").length +
+      1;
 
     const endLine = startLine + linesInsideCodeBlock.length + 1;
     const codeBlockLength = [
@@ -130,7 +137,7 @@ export class ListPropsParser {
 
     const position = {
       start: {
-        line: listItem.position.start.line + 1,
+        line: startLine,
         col: 0,
         offset: startOffset,
       },
